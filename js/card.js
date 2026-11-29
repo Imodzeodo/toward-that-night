@@ -425,17 +425,46 @@
     if (/^H\d$/.test(id)) return `그밤-히든${id[1]}.png`;
     return `그밤-No${cardNo(id)}.png`;
   }
+  // ---- 저장·공유 (갤럭시·카톡 인앱 대응) ----
+  const agent = navigator.userAgent;
+  const isAndroid = /Android/i.test(agent);
+  const inKakao = /KAKAOTALK/i.test(agent);
+  const inApp = inKakao || /NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(agent);
+  // 안드로이드 앱 속 브라우저(카톡 등)는 파일 내려받기·공유가 막혀 있다
+  const blocked = isAndroid && inApp;
   async function share(cv, epId, text, preparedBlob) {
     const blob = preparedBlob || await toBlob(cv);
     if (!blob) return 'fallback';
     const file = new File([blob], fileName(epId), { type: 'image/png' });
-    const payload = text ? { files: [file], text } : { files: [file] };
-    if (navigator.canShare && navigator.canShare(payload)) {
+    // 안드로이드는 글+사진을 같이 보내면 카톡이 글만 받는 경우가 있어 사진만 먼저 시도
+    const tries = !text ? [{ files: [file] }] : isAndroid ? [{ files: [file] }, { files: [file], text }] : [{ files: [file], text }, { files: [file] }];
+    for (const payload of tries) {
+      if (!(navigator.canShare && navigator.canShare(payload))) continue;
       try { await navigator.share(payload); return 'shared'; }
-      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; break; }
     }
     return 'fallback';
   }
+  // 파일로 내려받기. 막힌 곳이면 false(화면 캡처·다른 브라우저 안내를 띄운다)
+  function download(blob, name) {
+    if (blocked || !blob) return false;
+    const href = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = href; a.download = name; a.rel = 'noopener';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 8000);
+    return true;
+  }
+  function openExternal() {
+    const page = location.href.split('#')[0];
+    if (inKakao) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(page);
+    else if (isAndroid) location.href = 'intent://' + page.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+  }
+  // 저장이 막혔을 때 보여 줄 안내
+  const blockedHelp = () => `<div class="save-help"><p><b>카톡 안에서는 사진 저장이 안 돼.</b><br>
+    ① <b>화면 캡처</b>로 저장해 줘(갤럭시: 전원+볼륨 아래 버튼 같이 누르기).<br>
+    ② 또는 크롬에서 열어 저장해. 기록은 설정의 '기록 열쇠'로 옮길 수 있어.</p>
+    <button type="button" class="btn ghost" data-open-external>크롬에서 열기</button></div>`;
+  function bindHelp(box) { box.querySelector('[data-open-external]')?.addEventListener('click', openExternal); }
 
   // 나의 들판 카드: 3D 들판 사진(없으면 저장된 썸네일·2D 그림) + 도감·대장 양
   async function drawField() {
@@ -914,5 +943,6 @@
     discoveries.forEach((title, i) => ctx.fillText('✦ ' + title, 92 + i % 3 * 310, 899 + Math.floor(i / 3) * 50, 291));
     return cv;
   }
-  window.Card = { draw, drawHidden, drawFinale, drawBadge, drawAppoint, drawField, drawDiscover, drawDiscoverNote, drawWalkedTogether, drawPatrol, drawGift, drawGrowth, drawWardrobe, drawExploreChallenge, drawRegionPanorama, drawJourney, share, toBlob, fileName, STYLE, cardNo };
+  window.Card = { draw, drawHidden, drawFinale, drawBadge, drawAppoint, drawField, drawDiscover, drawDiscoverNote, drawWalkedTogether, drawPatrol, drawGift, drawGrowth, drawWardrobe, drawExploreChallenge, drawRegionPanorama, drawJourney, share, toBlob, fileName, STYLE, cardNo,
+    download, openExternal, blocked, blockedHelp, bindHelp, isAndroid };
 })();

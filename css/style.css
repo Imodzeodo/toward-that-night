@@ -838,3 +838,8 @@ button.tonight-row:focus-visible { outline: 2px solid var(--gold); outline-offse
 .tonight-step[data-tonight="explore"] .tonight-row { padding-block: 10px; }
 .tonight-step[data-tonight="explore"] b { font-size: 17px; color: #ffedbd; }
 .tonight .tonight-next[data-step="explore"] { min-height: 52px; font-size: 17px; }
+
+/* 카톡 인앱(갤럭시) 저장 안내 */
+.save-help { margin: 10px 0; padding: 12px 14px; border-radius: 14px; background: rgba(255,224,160,.10); border: 1px solid rgba(255,214,140,.35); font-size: 14px; line-height: 1.6; text-align: left; }
+.save-help p { margin: 0 0 10px; }
+.save-help .btn { width: 100%; }

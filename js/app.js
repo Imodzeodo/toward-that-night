@@ -875,12 +875,17 @@
     sheet.innerHTML = `<div class="sheet save">
       ${fromShare ? `<div class="sheet-note">${Core.isKakao ? '카톡 안에서는 바로 공유가 안 돼요.' : '이 브라우저에서는 바로 공유가 안 돼요.'} 저장한 뒤 반 단톡방에 올려 주세요.</div>` : ''}
       <img src="${url}" alt="인증 카드">
-      <div class="sheet-note">${how}</div>
-      ${Core.isKakao ? '' : `<a class="btn" download="${esc(Card.fileName(epId, true))}" href="${url}">파일로 내려받기</a>`}
-      <button class="btn ghost">닫기</button>
+      ${Card.blocked ? Card.blockedHelp() : `<div class="sheet-note">${how}</div>`}
+      ${Card.blocked || (Core.isKakao && Core.isIOS) ? '' : '<button type="button" class="btn" data-download>파일로 내려받기</button>'}
+      <button type="button" class="btn ghost" data-close>닫기</button>
     </div>`;
     document.body.appendChild(sheet);
-    sheet.querySelector('button').onclick = () => sheet.remove();
+    Card.bindHelp(sheet);
+    sheet.querySelector('[data-download]')?.addEventListener('click', async () => {
+      const blob = await Card.toBlob(cv);
+      if (!Card.download(blob, Card.fileName(epId, true))) Player.toast('화면 캡처로 저장해 주세요');
+    });
+    sheet.querySelector('[data-close]').onclick = () => sheet.remove();
     sheet.onclick = ev => { if (ev.target === sheet) sheet.remove(); };
   }
 
@@ -899,6 +904,14 @@
     if (!openSharedField() && app.firstElementChild?.id === 'field-guest') home();
   });
   if (!openSharedField()) {
+    // 카톡에서 처음 연 학생은 크롬·사파리로 옮겨 준다. 카톡 안(특히 갤럭시)에서는 사진 저장·공유가 막히고,
+    // 기록도 브라우저마다 따로라 아직 기록이 없을 때 옮기는 게 안전하다. 한 번만 시도.
+    try {
+      if (Core.isKakao && !Core.data.nickname && !Object.keys(Core.data.done || {}).length && !sessionStorage.getItem('extTried')) {
+        sessionStorage.setItem('extTried', '1');
+        Card.openExternal();
+      }
+    } catch (e) { /* 그대로 카톡에서 진행 */ }
     home();
     if (Core.PREVIEW_ALL && Core.params.get('field') === '1' && Field.has()) {
       const clean = new URL(location.href);

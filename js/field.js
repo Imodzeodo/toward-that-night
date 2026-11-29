@@ -1091,14 +1091,20 @@
       const canvas = await draw();
       const blob = await Card.toBlob(canvas);
       if (!modal.open) return;
-      const url = URL.createObjectURL(blob);
-      modal.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+      // 미리보기는 data URL로(앱 속 브라우저에서 길게 눌러 저장이 더 잘 됨)
+      const url = canvas.toDataURL('image/png');
+      const name = Card.fileName?.(fileId, true) || '그밤-들판.png';
       modal.querySelector('.field-sheet-meta').outerHTML = `<img class="field-card-preview" src="${url}" alt="${esc(alt)}">
         ${caption ? `<label class="field-share-url">공유 문구<input type="text" readonly value="${esc(caption)}"></label>
         <button type="button" class="btn ghost field-caption-copy">공유 문구 복사</button>` : ''}
-        <div class="row"><button type="button" class="btn field-share">카톡으로 공유</button>
-        <a class="btn ghost" href="${url}" download="${esc(Card.fileName?.(fileId, true) || '그밤-들판.png')}">이미지 저장</a></div>
+        ${Card.blocked ? Card.blockedHelp() : `<div class="row"><button type="button" class="btn field-share">카톡으로 공유</button>
+        <button type="button" class="btn ghost field-save">이미지 저장</button></div>`}
         <p class="field-save-note" role="status"></p>`;
+      Card.bindHelp(modal);
+      modal.querySelector('.field-save')?.addEventListener('click', () => {
+        if (Card.download(blob, name)) status.textContent = '저장했어! 사진첩이나 다운로드 폴더를 확인해 줘.';
+        else status.textContent = '이미지를 꾹 눌러 저장하거나 화면 캡처해 줘.';
+      });
       const status = modal.querySelector('.field-save-note');
       const copy = modal.querySelector('.field-caption-copy');
       if (copy) copy.onclick = async () => {
@@ -1112,11 +1118,14 @@
           status.textContent = '선택한 문구를 복사해 줘.';
         }
       };
-      modal.querySelector('.field-share').onclick = async () => {
+      const shareBtn = modal.querySelector('.field-share');
+      if (shareBtn) shareBtn.onclick = async () => {
         try {
           if (await Card.share(canvas, fileId, caption, blob) !== 'fallback') return;
-        } catch { /* 이미지를 길게 눌러 저장하는 방법으로 안내한다. */ }
-        status.textContent = '이미지를 꾹 누르거나 「이미지 저장」을 눌러 줘.';
+        } catch { /* 아래 저장으로 이어 간다 */ }
+        // 공유가 안 되는 브라우저: 파일로 저장한 뒤 카톡에 올리게 한다
+        status.textContent = Card.download(blob, name) ? '공유가 안 되는 브라우저라 사진으로 저장했어. 카톡에서 사진으로 올려 줘.'
+          : '이미지를 꾹 눌러 저장하거나 화면 캡처해 줘.';
       };
     } catch {
       if (modal.open) modal.querySelector('.field-sheet-meta').textContent = '카드를 그리지 못했어. 다시 열어 봐.';
